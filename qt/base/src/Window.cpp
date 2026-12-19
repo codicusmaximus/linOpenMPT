@@ -194,12 +194,28 @@ public:
 		}
 		QProxyStyle::drawComplexControl(control, option, painter, widget);
 	}
+
+	int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget, QStyleHintReturn *returnData) const override
+	{
+		// Windows dialog buttons (OK, Cancel, Apply, Help) carry no icons.
+		if(hint == SH_DialogButtonBox_ButtonsHaveIcons)
+			return 0;
+		return QProxyStyle::styleHint(hint, option, widget, returnData);
+	}
 };
 
 void InstallMessageFilter()
 {
 	if(qobject_cast<QApplication *>(QCoreApplication::instance()) && !dynamic_cast<ControlsStyle *>(QApplication::style()))
+	{
 		QApplication::setStyle(new ControlsStyle(QApplication::style()->name()));
+		// A selection in an unfocused list or tree is drawn in the face colour,
+		// as Windows draws it (LVS_SHOWSELALWAYS / TVS_SHOWSELALWAYS).
+		QPalette pal = QApplication::palette();
+		pal.setColor(QPalette::Inactive, QPalette::Highlight, pal.color(QPalette::Active, QPalette::Button));
+		pal.setColor(QPalette::Inactive, QPalette::HighlightedText, pal.color(QPalette::Active, QPalette::ButtonText));
+		QApplication::setPalette(pal);
+	}
 	static MessageFilter *filter = nullptr;
 	if(filter || !QCoreApplication::instance())
 		return;
