@@ -159,6 +159,10 @@ bool CMidiMacroSetup::OnInitDialog()
 	m_CbnMacroPlug->Update(PluginComboBox::Config{PluginComboBox::Flags::ShowLibraryNames}, m_SndFile);
 	m_CbnMacroPlug->SetRawSelection(0);
 	OnPlugChanged();
+	// mfcless: the MIDI CC list lies under the plugin and parameter lists in
+	// the template; on Windows the earlier control is the upper one.
+	m_CbnMacroPlug->raise();
+	m_CbnMacroParam->raise();
 	return false;
 }
 
