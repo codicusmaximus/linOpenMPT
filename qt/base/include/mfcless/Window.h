@@ -220,7 +220,9 @@ public:
 };
 
 // Installs the application-wide filter that calls PreTranslateMessage and
-// keeps the key state (mfcless::KeyState). Once, at start.
+// keeps the key state (mfcless::KeyState), and the style that draws the
+// common controls as Windows does where the platform style differs. Once, at
+// start.
 void InstallMessageFilter();
 
 template <typename Base>

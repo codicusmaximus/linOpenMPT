@@ -1,7 +1,8 @@
 /*
  * Window.cpp
  * ----------
- * Purpose: The message filter: PreTranslateMessage for key messages.
+ * Purpose: The message filter: PreTranslateMessage for key messages, and the
+ *          common controls' look where the platform style differs.
  * The OpenMPT source code is released under the BSD license. Read LICENSE for more details.
  */
 
@@ -9,7 +10,12 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QPointer>
+#include <QtGui/QPainter>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenuBar>
+#include <QtWidgets/QProxyStyle>
+#include <QtWidgets/QStyleOptionSlider>
 
 namespace mfcless
 {
@@ -25,6 +31,11 @@ public:
 	bool eventFilter(QObject *watched, QEvent *e) override
 	{
 		const QEvent::Type type = e->type();
+		if(type == QEvent::WindowBlocked || type == QEvent::WindowUnblocked)
+		{
+			BlockMenuBar(watched, type == QEvent::WindowBlocked);
+			return false;
+		}
 		const bool key = (type == QEvent::KeyPress || type == QEvent::KeyRelease);
 		const bool mouse = (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease || type == QEvent::MouseButtonDblClick || type == QEvent::MouseMove);
 		if(!key && !mouse)
@@ -75,6 +86,29 @@ public:
 	}
 
 private:
+	// A window that a modal dialog disables (EnableWindow(FALSE)) draws its
+	// menu bar greyed out until the dialog closes.
+	static void BlockMenuBar(QObject *watched, bool blocked)
+	{
+		auto *window = qobject_cast<QWidget *>(watched);
+		if(!window || !window->isWindow())
+			return;
+		for(QMenuBar *bar : window->findChildren<QMenuBar *>())
+		{
+			if(bar->window() != window)
+				continue;
+			if(blocked && bar->isEnabled())
+			{
+				bar->setProperty("mfclessBlocked", true);
+				bar->setEnabled(false);
+			} else if(!blocked && bar->property("mfclessBlocked").toBool())
+			{
+				bar->setProperty("mfclessBlocked", QVariant());
+				bar->setEnabled(true);
+			}
+		}
+	}
+
 	static Message MouseMessage(QMouseEvent *e, QWidget *widget)
 	{
 		Message m;
@@ -129,8 +163,43 @@ private:
 
 } // namespace
 
+// The common controls' look where the platform style differs from it.
+class ControlsStyle : public QProxyStyle
+{
+public:
+	using QProxyStyle::QProxyStyle;
+
+	void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter, const QWidget *widget) const override
+	{
+		// A disabled trackbar's thumb is drawn greyed out, as Windows draws it;
+		// some styles (Fusion) draw it as an enabled one.
+		if(control == CC_Slider && !(option->state & State_Enabled))
+		{
+			if(const auto *slider = qstyleoption_cast<const QStyleOptionSlider *>(option))
+			{
+				QStyleOptionSlider rest = *slider;
+				rest.subControls &= ~SC_SliderHandle;
+				QProxyStyle::drawComplexControl(control, &rest, painter, widget);
+				if(slider->subControls & SC_SliderHandle)
+				{
+					QStyleOptionSlider handle = *slider;
+					handle.subControls = SC_SliderHandle;
+					painter->save();
+					painter->setOpacity(0.45);
+					QProxyStyle::drawComplexControl(control, &handle, painter, widget);
+					painter->restore();
+				}
+				return;
+			}
+		}
+		QProxyStyle::drawComplexControl(control, option, painter, widget);
+	}
+};
+
 void InstallMessageFilter()
 {
+	if(qobject_cast<QApplication *>(QCoreApplication::instance()) && !dynamic_cast<ControlsStyle *>(QApplication::style()))
+		QApplication::setStyle(new ControlsStyle(QApplication::style()->name()));
 	static MessageFilter *filter = nullptr;
 	if(filter || !QCoreApplication::instance())
 		return;

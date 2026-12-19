@@ -37,9 +37,7 @@ Checked so far, all matching in layout and content:
 
 Not yet checked against the MFC build: external VST plugins (native `.so` and
 Windows plugins through the bridge), MIDI input from hardware, and audio
-output on a real sound device (tests ran on a PulseAudio null sink). Known
-cosmetic differences: disabled sliders look the same as enabled ones in Qt's
-Fusion style, and the menu bar is not greyed while a modal dialog is open.
+output on a real sound device (tests ran on a PulseAudio null sink).
 
 Linux and Qt idioms used on purpose: Qt's tree and list look (group headers,
 expand arrows), button box icons, a Help button in place of the title bar's
