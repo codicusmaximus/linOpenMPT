@@ -211,6 +211,15 @@ int DialogBase::DoModal()
 			SetFocusToFirstControl();
 		m_inModalInit = false;
 	}
+	// A dialog that showed itself in OnInitDialog (SetWindowPlacement) is
+	// shown again by exec(), so that it is modal and gets the focus.
+	if(!m_endedInInit && isVisible())
+	{
+		QWidget *focus = focusWidget();
+		hide();
+		if(focus)
+			focus->setFocus(Qt::OtherFocusReason);
+	}
 	// IDOK, IDCANCEL, or what EndDialog gave.
 	const int result = m_endedInInit ? *m_endedInInit : exec();
 	return result == QDialog::Accepted ? IDOK : (result == QDialog::Rejected ? IDCANCEL : result);
