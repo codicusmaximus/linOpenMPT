@@ -426,8 +426,10 @@ mpt::ustring CInputHandler::GetMenuText(uint32 id) const
 
 void CInputHandler::UpdateMainMenu()
 {
-	auto *frame = qobject_cast<QMainWindow *>(m_pMainFrm);
-	QMenuBar *pMenu = frame ? frame->menuBar() : nullptr;
+	// mfcless: the frame's menu (CWnd::GetMenu), which the menu bar shows
+	// once the frame is created.
+	auto *frame = dynamic_cast<CMainFrame *>(m_pMainFrm);
+	QMenu *pMenu = frame ? frame->GetMenu()->Get() : nullptr;
 	if (!pMenu || pMenu->actions().isEmpty() || !pMenu->actions()[0]->menu()) return;
 
 	// The "New" sub menu

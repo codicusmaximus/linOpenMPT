@@ -11,6 +11,7 @@
 
 
 #include "View_gen.h"
+#include "mfcless/ModMessage.h"
 #include "mfcless/Widgets.h"
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QScrollArea>
@@ -161,11 +162,31 @@ void CViewGlobals::DoDataExchange(DataExchange &dx)
 }
 
 
+namespace
+{
+// mfcless: the scroll area is the view's window to the frame (its splitter
+// pane, m_hWndView), so the messages and commands sent to it go to the view.
+class FormViewScrollArea : public QScrollArea
+{
+public:
+	using QScrollArea::QScrollArea;
+
+protected:
+	bool event(QEvent *e) override
+	{
+		if(e->type() == mfcless::ModMessage::EventType() && widget())
+			return QCoreApplication::sendEvent(widget(), e);
+		return QScrollArea::event(e);
+	}
+};
+}
+
+
 CViewGlobals::CViewGlobals() : DialogBase{IDD_VIEW_GLOBALS}
 {
 	// mfcless: a form view is its dialog in a scroll area, which scrolls
 	// when the view is smaller than the template (CFormView).
-	m_scrollArea = new QScrollArea;
+	m_scrollArea = new FormViewScrollArea;
 	m_scrollArea->setFrameShape(QFrame::NoFrame);
 	m_scrollArea->setWidgetResizable(true);
 	m_scrollArea->setWidget(this);
@@ -1415,6 +1436,31 @@ void CViewGlobals::OnOutputRoutingChanged()
 	SetPluginModified();
 }
 
+
+
+// mfcless: CFormView::OnSetFocus: the focus goes on to the control that last
+// had it, or to the first one that takes it (as in the MFC build, the channel
+// tabs are passed over).
+void CViewGlobals::OnSetFocus(QWidget *pOldWnd)
+{
+	DialogBase::OnSetFocus(pOldWnd);
+	QWidget *last = focusWidget();
+	if(last && last != this && isAncestorOf(last) && last->isEnabled() && last->isVisible())
+	{
+		last->setFocus(Qt::OtherFocusReason);
+		return;
+	}
+	// The view's controls were made before it went into the scroll area, so
+	// the focus chain is walked all the way round.
+	for(QWidget *w = nextInFocusChain(); w && w != this; w = w->nextInFocusChain())
+	{
+		if(isAncestorOf(w) && w->isEnabled() && w->isVisible() && (w->focusPolicy() & Qt::TabFocus) && !qobject_cast<QTabBar *>(w))
+		{
+			w->setFocus(Qt::OtherFocusReason);
+			return;
+		}
+	}
+}
 
 
 intptr_t CViewGlobals::OnModViewMsg(uintptr_t wParam, intptr_t /*lParam*/)

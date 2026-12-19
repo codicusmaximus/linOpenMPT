@@ -75,6 +75,7 @@ protected:
 public:
 	~CViewGlobals() override;
 	QWidget *ViewWidget() override;
+	void OnSetFocus(QWidget *pOldWnd) override;
 protected:
 	QScrollArea *m_scrollArea = nullptr;
 	QPointer<CChildFrame> m_frame;

@@ -195,6 +195,13 @@ void ConnectMenu(QMenu *menu, std::function<void(uint32_t)> onCommand, CommandUp
 				ConnectMenu(a->menu(), {}, update);
 		}
 	});
+	// The sub menus there already, for their state: a menu bar's menu is
+	// never shown itself, only its sub menus are.
+	for(QAction *a : menu->actions())
+	{
+		if(a->menu())
+			ConnectMenu(a->menu(), {}, update);
+	}
 }
 
 void BuildMenuBar(QMenuBar *bar, uint32_t resourceId, std::function<void(uint32_t)> onCommand, CommandUpdater update)
