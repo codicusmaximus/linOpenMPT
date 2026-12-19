@@ -40,6 +40,7 @@
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QStyleOptionToolButton>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QWidgetAction>
 
@@ -1129,6 +1130,35 @@ bool CModControlBar::Init(CImageListEx &icons, CImageListEx &disabledIcons)
 }
 
 
+namespace
+{
+// A tool button whose arrow, when pressed, lets its owner show a menu of its
+// own (TBN_DROPDOWN) instead of showing the button's.
+class DropDownToolButton : public QToolButton
+{
+public:
+	using QToolButton::QToolButton;
+	std::function<void()> onArrow;
+
+protected:
+	void mousePressEvent(QMouseEvent *e) override
+	{
+		QStyleOptionToolButton opt;
+		initStyleOption(&opt);
+		const QRect arrow = style()->subControlRect(QStyle::CC_ToolButton, &opt, QStyle::SC_ToolButtonMenu, this);
+		if(e->button() == Qt::LeftButton && isEnabled() && arrow.contains(e->position().toPoint()) && onArrow)
+		{
+			setDown(true);
+			onArrow();
+			setDown(false);
+			return;
+		}
+		QToolButton::mousePressEvent(e);
+	}
+};
+}  // namespace
+
+
 bool CModControlBar::AddButton(uint32 nID, int iImage, uint32 nStyle, uint32 nState)
 {
 	if(nStyle & Separator)
@@ -1152,21 +1182,19 @@ bool CModControlBar::AddButton(uint32 nID, int iImage, uint32 nStyle, uint32 nSt
 	const QString tip = QString::fromStdU16String(mfcless::res::String(nID));
 	action->setToolTip(tip.section(u'\n', -1));
 	connect(action, &QAction::triggered, this, [this, nID] {
-		if(m_target)
-			m_target->DispatchCommand(nID);
+		if(mfcless::MessageMap *target = Target())
+			target->DispatchCommand(nID);
 	});
 	if(nStyle & DropDown)
 	{
 		// A button with an arrow beside it: the arrow sends DropDown.
-		auto *button = new QToolButton(this);
+		auto *button = new DropDownToolButton(this);
 		button->setDefaultAction(action);
 		button->setPopupMode(QToolButton::MenuButtonPopup);
-		auto *menu = new QMenu(button);
-		button->setMenu(menu);
-		connect(menu, &QMenu::aboutToShow, this, [this, nID, menu] {
-			// The owner shows its own menu; the empty one only makes the arrow.
-			QMetaObject::invokeMethod(menu, &QMenu::close, Qt::QueuedConnection);
-			if(m_target)
+		// Never shown; it only makes the button draw its arrow.
+		button->setMenu(new QMenu(button));
+		button->onArrow = [this, nID] {
+			if(mfcless::MessageMap *target = Target())
 			{
 				mfcless::NotifyInfo info;
 				// As TBN_DROPDOWN: from the toolbar's control ID, the button in item.
@@ -1175,15 +1203,30 @@ bool CModControlBar::AddButton(uint32 nID, int iImage, uint32 nStyle, uint32 nSt
 				info.item = static_cast<int>(nID);
 				info.code = mfcless::Notify::DropDown;
 				info.control = this;
-				m_target->DispatchNotify(info);
+				target->DispatchNotify(info);
 			}
-		});
+		};
 		addWidget(button);
 	} else
 	{
 		addAction(action);
 	}
 	return true;
+}
+
+
+// The window the toolbar is on gets its commands, as a toolbar's WM_COMMAND
+// and WM_NOTIFY go to its parent, unless SetCommandTarget names another.
+mfcless::MessageMap *CModControlBar::Target() const
+{
+	if(m_target)
+		return m_target;
+	for(QWidget *w = parentWidget(); w; w = w->parentWidget())
+	{
+		if(auto *map = dynamic_cast<mfcless::MessageMap *>(w))
+			return map;
+	}
+	return nullptr;
 }
 
 

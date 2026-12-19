@@ -73,6 +73,8 @@ public:
 	QPoint GetDropDownPos(uint32 nID) const;
 
 private:
+	mfcless::MessageMap *Target() const;
+
 	CImageListEx *m_icons = nullptr, *m_disabledIcons = nullptr;
 	mfcless::MessageMap *m_target = nullptr;
 };
